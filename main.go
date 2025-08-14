@@ -2,11 +2,20 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"os"
+
+	"github.com/Aidajy111/go-final-project-main/pkg/db"
 )
 
 func main() {
+	// Инициализация базы данных
+	if err := db.Init("scheduler.db"); err != nil {
+		log.Fatalf("Failed to initialize database: %v", err)
+	}
+	defer db.Close()
+
 	webDir := "./web"
 	http.Handle("/", http.FileServer(http.Dir(webDir)))
 	http.Handle("/js/scripts.min.js", http.FileServer(http.Dir(webDir)))
@@ -19,10 +28,15 @@ func main() {
 		port = "7540" // Значение по умолчанию
 	}
 
+	if err := db.Init("scheduler.db"); err != nil {
+		fmt.Errorf("failed to initialize database: %v", err)
+	}
+
 	err := http.ListenAndServe(":"+port, nil)
+	fmt.Printf("Server is running on port http://localhost:%s", port)
+
 	if err != nil {
 		panic(err)
 	}
 
-	fmt.Printf("Server is running on port http://localhost:%s", port)
 }
