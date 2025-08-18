@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/Aidajy111/go-final-project-main/pkg/api"
 	"github.com/Aidajy111/go-final-project-main/pkg/db"
 )
 
 func main() {
+	// Инициализация API
+	api.Init()
 	// Инициализация базы данных
 	if err := db.Init("scheduler.db"); err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
