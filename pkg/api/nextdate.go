@@ -28,6 +28,18 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 		return "", errors.New("invalid repeat format")
 	}
 
+	// Для повторяющихся задач начинаем с today, а не с dstart
+	startDate := date
+	if parts[0] == "d" || parts[0] == "y" {
+		// Для повторяющихся задач используем today как начальную точку
+		// если dstart в прошлом, или начинаем с today если dstart в будущем
+		if date.Before(now) {
+			startDate = now
+		} else {
+			startDate = now
+		}
+	}
+
 	switch parts[0] {
 	case "d":
 		// Обработка дней
@@ -39,33 +51,40 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 		if err != nil {
 			return "", errors.New("invalid days number")
 		}
-
 		if days <= 0 || days > 400 {
 			return "", errors.New("days must be between 1 and 400")
 		}
 
+		result := startDate
+		// если дата == сегодня или в будущем — оставляем её
+		if !result.Before(now) {
+			return result.Format(dateFormat), nil
+		}
+
+		// иначе ищем ближайшую будущую дату
 		for {
-			date = date.AddDate(0, 0, days)
-			if date.After(now) {
+			result = result.AddDate(0, 0, days)
+			if !result.Before(now) {
 				break
 			}
 		}
+		return result.Format(dateFormat), nil
 
 	case "y":
 		// Обработка лет
+		result := startDate
 		for {
-			date = date.AddDate(1, 0, 0)
-			if date.After(now) {
+			result = result.AddDate(1, 0, 0)
+			if result.After(now) {
 				break
 			}
 		}
+		return result.Format(dateFormat), nil
 
 	default:
 		// Неподдерживаемые правила
 		return "", errors.New("unsupported repeat format")
 	}
-
-	return date.Format(dateFormat), nil
 }
 
 func NextDateHandler(w http.ResponseWriter, r *http.Request) {
