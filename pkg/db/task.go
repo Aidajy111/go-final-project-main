@@ -81,3 +81,27 @@ func UpdateTask(task *Task) error {
 
 	return nil
 }
+
+func UpdateDate(next string, id string) error {
+	db := GetDB()
+
+	_, err := db.Exec(`UPDATE scheduler SET date = ? WHERE id = ?`, next, id)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func DeleteTask(id string) error {
+	// Получаем объект базы
+	db := GetDB()
+
+	// Выполняем DELETE
+	_, err := db.Exec(`DELETE FROM scheduler WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

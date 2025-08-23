@@ -12,6 +12,7 @@ func Init() {
 	http.HandleFunc("/api/nextdate", NextDateHandler)
 	http.HandleFunc("/api/task", taskHandler)
 	http.HandleFunc("/api/tasks", GetTasks)
+	http.HandleFunc("/api/task/done", doneHandler)
 }
 
 func taskHandler(w http.ResponseWriter, r *http.Request) {
@@ -22,8 +23,10 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 		getTaskHandler(w, r)
 	case http.MethodPut:
 		updateTaskHandler(w, r)
+	case http.MethodDelete:
+		deleteTaskHandler(w, r) // добавляем DELETE
 	default:
-		writeJSON(w, http.StatusMethodNotAllowed, taskResponse{Error: "method not allowed"})
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 	}
 }
 
@@ -141,4 +144,77 @@ func isValidRepeatRule(repeat string) bool {
 	default:
 		return false
 	}
+}
+func doneHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Не указан идентификатор"})
+		return
+	}
+
+	// Получаем задачу из базы
+	task, err := db.GetTask(id)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "task not found"})
+		return
+	}
+
+	// Парсим дату задачи
+	taskDate, err := time.Parse("20060102", task.Date)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "invalid date in task"})
+		return
+	}
+
+	now := time.Now()
+
+	if task.Repeat == "" {
+		// Одноразовая задача → удаляем
+		if err := db.DeleteTask(id); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	} else {
+		// Повторяющаяся задача
+		var next string
+		if !taskDate.Before(now) {
+			// Задача ещё не выполнена сегодня — оставляем дату
+			next = task.Date
+		} else {
+			// Задача в прошлом — вычисляем следующую дату
+			next, err = NextDate(now, task.Date, task.Repeat)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+				return
+			}
+		}
+
+		// Обновляем дату в базе
+		if err := db.UpdateDate(next, id); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	}
+
+	// Возвращаем пустой JSON при успехе
+	writeJSON(w, http.StatusOK, map[string]interface{}{})
+}
+func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Не указан идентификатор"})
+		return
+	}
+
+	if err := db.DeleteTask(id); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{})
 }
