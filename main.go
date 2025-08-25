@@ -25,8 +25,6 @@ func main() {
 	http.Handle("/css/style.css", http.FileServer(http.Dir(webDir)))
 	http.Handle("/favicon.ico", http.FileServer(http.Dir(webDir)))
 
-	
-
 	port := os.Getenv("TODO_PORT")
 
 	if port != "7540" {
